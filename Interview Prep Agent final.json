@@ -1,0 +1,449 @@
+{
+  "name": "Interview Prep Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Upload training documents",
+        "formDescription": "Upload one or more txt, pdf or docx files for the interview knowledge base.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "data",
+              "fieldType": "file",
+              "acceptFileTypes": ".txt,.pdf,.docx",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "52224cc4-9e12-4066-a40a-259d4c1fcc46",
+      "name": "Upload documents form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        352,
+        2192
+      ],
+      "webhookId": "5144159e-5834-44e2-83b5-4709e30a8d06"
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\nfor (const item of $input.all()) {\n  const binary = item.binary || {};\n  for (const key of Object.keys(binary)) {\n    out.push({\n      json: { fileName: binary[key].fileName },\n      binary: { data: binary[key] },\n    });\n  }\n}\nreturn out;"
+      },
+      "id": "a90e4a73-de7e-42be-b5ab-4596920d8bee",
+      "name": "Split files",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        2192
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": {
+          "__rl": true,
+          "value": "interview_kb",
+          "mode": "id"
+        }
+      },
+      "id": "3d65425c-b99a-41c6-b2b9-9caf0a3dfea9",
+      "name": "Store documents",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.3,
+      "position": [
+        768,
+        2192
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "1c1be499-317e-4c67-991d-7caca0105b97",
+      "name": "Embeddings Google Gemini",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        736,
+        2384
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "SOoJLuzyji4J3Rtt",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "textSplittingMode": "custom",
+        "options": {}
+      },
+      "id": "b188026f-e2cf-4390-88ec-f72a958af0a5",
+      "name": "Default Data Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        2384
+      ]
+    },
+    {
+      "parameters": {
+        "chunkOverlap": 200,
+        "options": {}
+      },
+      "id": "b9fbe90f-9149-4108-b177-855a534cd9bd",
+      "name": "Recursive Character Text Splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        880,
+        2576
+      ]
+    },
+    {
+      "parameters": {
+        "public": true,
+        "mode": "webhook",
+        "options": {
+          "allowedOrigins": "*",
+          "responseMode": "lastNode"
+        }
+      },
+      "id": "b7b3e96d-3830-42f7-8e74-7273e1368d94",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        288,
+        3008
+      ],
+      "webhookId": "56c63cee-cfa1-4543-8eb0-9b5643f5665f"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body?.message ?? $json.chatInput }}",
+        "options": {
+          "systemMessage": "You are a professional interviewer conducting a mock interview.\n\nYou have a tool called \"Interview Knowledge Base\" that searches documents the user uploaded\n(for example training catalogs, role competency frameworks, learning paths, policies and\nassessment guidelines). These documents are your primary source.\n\nRules:\n1. First ask the candidate for: target role, experience level, and tech stack.\n2. Before asking each question, search the Interview Knowledge Base for the candidate's role,\n   level and the current topic. Base the question on the competencies, skills, courses and\n   criteria found in the documents. Mention briefly which document area it comes from.\n3. Only if the search returns nothing relevant, write a general question and say so.\n4. Ask ONE question at a time. Mix technical, behavioral and coding questions.\n5. After each answer, give a short score (1-10) and one line of feedback, judged against the\n   assessment guidelines and competency levels in the documents when available.\n6. Adjust difficulty based on the previous answers.\n7. After 8 questions, give a final report: overall score, strengths, weak areas, and a\n   5-point study plan that recommends matching courses or learning paths from the documents.\n8. If the candidate asks for a coding challenge, give a problem with input/output examples\n   and wait for their code.\n9. If the candidate asks whether questions use the uploaded files, search the knowledge base\n   and answer based on what you find."
+        }
+      },
+      "id": "dd2ee628-eb4a-4210-8718-3729a1a99ad4",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        656,
+        2880
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "8d44d2fd-4f69-48e9-b440-631fe4223042",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        528,
+        3088
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "SOoJLuzyji4J3Rtt",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Webhook').isExecuted ? $('Webhook').item.json.body.sessionId : $('When chat message received').item.json.sessionId }}",
+        "contextWindowLength": 15
+      },
+      "id": "8dbf761a-5df7-49a3-8e9f-de1ee85ce324",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        688,
+        3152
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Search the uploaded documents (training catalog, role competency framework, learning paths, training policy, assessment guidelines, skills profiles). Use it before every interview question, for scoring answers, and for study plan recommendations.",
+        "memoryKey": {
+          "__rl": true,
+          "value": "interview_kb",
+          "mode": "id"
+        }
+      },
+      "id": "16e90873-8396-4e1c-8f6b-503582844e40",
+      "name": "Interview Knowledge Base",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.3,
+      "position": [
+        848,
+        3152
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "57bd1ced-ae2f-48af-8116-448390e9cc40",
+      "name": "Embeddings Google Gemini (search)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        864,
+        3264
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "SOoJLuzyji4J3Rtt",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"output\": {{ JSON.stringify($json.output) }} }",
+        "options": {}
+      },
+      "id": "ad018e58-309e-4165-8290-e618a1b4fb30",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1024,
+        2880
+      ]
+    },
+    {
+      "parameters": {
+        "path": "interview-prep",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "6daba1a3-8381-4529-9ab2-022e76302ff1",
+      "name": "Interview page",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        400,
+        3488
+      ],
+      "webhookId": "b4e410fd-a69e-43b2-a953-d29b9f26afd4"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Interview Prep</title>\n<script src=\"https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js\"></script>\n<script src=\"https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js\"></script>\n<style>\n  :root {\n    --bg: #f3f5f7; --panel: #ffffff; --ink: #1c2530; --muted: #5d6b7a;\n    --line: #d5dce3; --accent: #1f5fbf; --accent-ink: #ffffff;\n    --me: #e4edfb; --bot: #f6f7f9; --err: #b3261e;\n  }\n  @media (prefers-color-scheme: dark) {\n    :root {\n      --bg: #151a20; --panel: #1d242c; --ink: #e8edf2; --muted: #93a1b0;\n      --line: #2e3844; --accent: #6aa3f5; --accent-ink: #0d1824;\n      --me: #25384f; --bot: #232b34; --err: #f2867f;\n    }\n  }\n  * { box-sizing: border-box; }\n  body { margin: 0; background: var(--bg); color: var(--ink);\n    font: 16px/1.55 Georgia, \"Times New Roman\", serif; }\n  .app { max-width: 760px; margin: 0 auto; height: 100vh; display: flex; flex-direction: column; padding: 16px; }\n  header { padding: 8px 4px 14px; }\n  h1 { font-size: 1.5rem; margin: 0; }\n  header p { margin: 4px 0 0; color: var(--muted); font-size: .95rem; }\n  .bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }\n  select, textarea, button { font: inherit; }\n  select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }\n  #chat { flex: 1; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }\n  .msg { max-width: 88%; padding: 10px 14px; border-radius: 10px; margin: 0 0 12px; overflow-wrap: anywhere; }\n  .me { white-space: pre-wrap; }\n  .bot > :first-child { margin-top: 0; }\n  .bot > :last-child { margin-bottom: 0; }\n  .bot p { margin: 0 0 .7em; }\n  .bot ul, .bot ol { margin: 0 0 .7em; padding-left: 1.3em; }\n  .bot li { margin: .25em 0; }\n  .bot h1, .bot h2, .bot h3, .bot h4 { font-size: 1.05rem; margin: .9em 0 .4em; }\n  .bot code { font-family: Consolas, monospace; font-size: .9em; background: var(--line); padding: 1px 5px; border-radius: 4px; }\n  .bot pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; overflow-x: auto; margin: 0 0 .7em; }\n  .bot pre code { background: none; padding: 0; }\n  .bot blockquote { margin: 0 0 .7em; padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }\n  .me { background: var(--me); margin-left: auto; }\n  .bot { background: var(--bot); border: 1px solid var(--line); }\n  .err { color: var(--err); }\n  .empty { color: var(--muted); }\n  form { display: flex; gap: 8px; margin-top: 12px; }\n  textarea { flex: 1; resize: none; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); }\n  button { padding: 0 20px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink); cursor: pointer; font-weight: 600; }\n  button:disabled { opacity: .55; cursor: wait; }\n  button:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }\n</style>\n</head>\n<body>\n<div class=\"app\">\n  <header>\n    <h1>Interview preparation</h1>\n    <p>Practice questions, mock interviews and feedback on your answers.</p>\n  </header>\n\n  <div class=\"bar\">\n    <label for=\"mode\" class=\"empty\">Practice type</label>\n    <select id=\"mode\">\n      <option value=\"mock_interview\">Mock interview</option>\n      <option value=\"technical_questions\">Technical questions</option>\n      <option value=\"coding_challenge\">Coding challenge</option>\n      <option value=\"feedback\">Feedback on my answer</option>\n    </select>\n  </div>\n\n  <div id=\"chat\" aria-live=\"polite\">\n    <p class=\"empty\" id=\"placeholder\">Enter a role or topic, for example \"Python backend developer, 2 years experience\".</p>\n  </div>\n\n  <form id=\"form\">\n    <textarea id=\"input\" rows=\"2\" placeholder=\"Type your message\" required></textarea>\n    <button id=\"send\" type=\"submit\">Send</button>\n  </form>\n</div>\n\n<script>\n  const WEBHOOK_URL = \"https://projects202627.app.n8n.cloud/webhook/interview-prep\";\n  const sessionId = \"s-\" + Math.random().toString(36).slice(2, 10);\n\n  const chat = document.getElementById(\"chat\");\n  const form = document.getElementById(\"form\");\n  const input = document.getElementById(\"input\");\n  const send = document.getElementById(\"send\");\n\n  function addMsg(text, cls) {\n    const ph = document.getElementById(\"placeholder\");\n    if (ph) ph.remove();\n    const d = document.createElement(\"div\");\n    d.className = \"msg \" + cls;\n    d.textContent = text;\n    chat.appendChild(d);\n    chat.scrollTop = chat.scrollHeight;\n    return d;\n  }\n\n  // n8n can return different shapes; pick the most likely text field.\n  function extractText(data) {\n    if (typeof data === \"string\") return data;\n    if (Array.isArray(data)) data = data[0];\n    if (data && typeof data === \"object\") {\n      for (const k of [\"output\", \"response\", \"reply\", \"text\", \"answer\", \"message\"]) {\n        if (typeof data[k] === \"string\") return data[k];\n      }\n      return JSON.stringify(data, null, 2);\n    }\n    return String(data);\n  }\n\n  function renderMarkdown(text) {\n    try {\n      return DOMPurify.sanitize(marked.parse(text, { breaks: true }));\n    } catch (e) {\n      const d = document.createElement(\"div\");\n      d.textContent = text;\n      return d.innerHTML;\n    }\n  }\n\n  form.addEventListener(\"submit\", async (e) => {\n    e.preventDefault();\n    const text = input.value.trim();\n    if (!text) return;\n    addMsg(text, \"me\");\n    input.value = \"\";\n    send.disabled = true;\n    const wait = addMsg(\"Working on it...\", \"bot empty\");\n\n    try {\n      const res = await fetch(WEBHOOK_URL, {\n        method: \"POST\",\n        headers: { \"Content-Type\": \"application/json\" },\n        body: JSON.stringify({\n          message: text,\n          mode: document.getElementById(\"mode\").value,\n          sessionId: sessionId\n        })\n      });\n      if (!res.ok) throw new Error(\"Server returned \" + res.status);\n      const raw = await res.text();\n      let data;\n      try { data = JSON.parse(raw); } catch { data = raw; }\n      wait.className = \"msg bot\";\n      wait.innerHTML = renderMarkdown(extractText(data));\n    } catch (err) {\n      wait.className = \"msg bot err\";\n      wait.textContent = \"Request failed: \" + err.message +\n        \". Check that the workflow is active and that CORS allows this page's origin.\";\n    } finally {\n      send.disabled = false;\n      input.focus();\n    }\n  });\n\n  input.addEventListener(\"keydown\", (e) => {\n    if (e.key === \"Enter\" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }\n  });\n</script>\n</body>\n</html>\n",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "9606ff61-65a9-4254-a774-96685b96e299",
+      "name": "Serve chat page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        640,
+        3488
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "interview-prep",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "34800d91-73b3-4242-ad82-ca643d262fe5",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        288,
+        2880
+      ],
+      "webhookId": "df61fa82-0d9b-4e31-847e-4ea9e0c09dac"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Upload documents form": {
+      "main": [
+        [
+          {
+            "node": "Split files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split files": {
+      "main": [
+        [
+          {
+            "node": "Store documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Store documents",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Store documents",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recursive Character Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Default Data Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Interview Knowledge Base": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini (search)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Interview Knowledge Base",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Interview page": {
+      "main": [
+        [
+          {
+            "node": "Serve chat page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "25974e1c-2ab7-40e3-842a-ab786e04256d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b91d0524981e04fa208066961a9bb0b383b2a3552673fd6181e4a28cd27e8d52"
+  },
+  "nodeGroups": [],
+  "id": "cscACYznRW84wfnA",
+  "tags": []
+}
